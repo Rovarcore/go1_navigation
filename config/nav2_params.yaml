@@ -1,0 +1,41 @@
+# go1_navigation: Nav2 parameters, ROS 2 Humble (Nav2 1.1.x apt packages).
+# Only values that differ from the upstream Humble defaults, or that the Go1 interfaces impose,
+# are set here.
+#
+# Interfaces of the dog stack (helios16p_kiss-icp_cyclone, bridged by zenoh_client):
+#   /scan             sensor_msgs/LaserScan, frame rslidar, 10 Hz, points from the LiDAR plane up to
+#                     +1.0 m, LiDAR blind range 0.35 m, max range 8 m (lidar_config_mr8.yaml)
+#   /kiss/odometry    nav_msgs/Odometry, pose only (Kiss-ICP leaves twist at zero)
+#   /tf               odom -> base_link (Kiss-ICP)
+#   /tf_static        base_link -> rslidar (identity: base_link IS the LiDAR origin)
+#   /cmd_vel          geometry_msgs/Twist -> unitree_nav cmd_processor (linear.x, linear.y,
+#                     angular.z; holds the last command 250 ms, then zero)
+#
+# Footprint (base_link = LiDAR, mounted 0.05 m ahead of the trunk centre, go1_description
+# robot.xacro): Go1 body +-0.30 m x +-0.15 m around the trunk centre (trunk 0.376 m, front sensors
+# at +0.28 m, feet at +-0.147 m laterally incl. foot radius) -> x in [-0.35, 0.25], y in [-0.15, 0.15].
+#
+# Velocity chain:
+#   controller_server, behavior_server -> cmd_vel_nav -> velocity_smoother -> cmd_vel_smoothed
+#   -> collision_monitor -> cmd_vel (to the dog)
+
+amcl:
+  ros__parameters:
+    global_frame_id: map
+    odom_frame_id: odom
+    base_frame_id: base_link
+    scan_topic: /scan
+    robot_model_type: nav2_amcl::OmniMotionModel
+    laser_min_range: 0.35
+    laser_max_range: 8.0
+    max_beams: 60
+    update_min_d: 0.2
+    update_min_a: 0.2
+    transform_tolerance: 0.5
+    tf_broadcast: true
+    # The operator sets the initial pose from RViz2 ("2D Pose Estimate").
+    set_initial_pose: false
+
+# map_server: yaml_filename comes from the launch argument 'map'. Do not set it here: a node
+# section of this file has priority over the parameters passed by the launch file.
+
