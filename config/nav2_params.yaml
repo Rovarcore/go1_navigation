@@ -39,3 +39,7 @@ amcl:
 # map_server: yaml_filename comes from the launch argument 'map'. Do not set it here: a node
 # section of this file has priority over the parameters passed by the launch file.
 
+lifecycle_manager_localization:
+  ros__parameters:
+    bond_timeout: 4.0
+
