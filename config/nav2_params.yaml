@@ -65,6 +65,25 @@ controller_server:
 
     # MPPI: samples trajectories on the local costmap and avoids what the costmap holds.
     # Omni model: cmd_processor forwards linear.y to the Go1. model_dt = 1 / controller_frequency.
+    FollowPath:
+      plugin: nav2_mppi_controller::MPPIController
+      time_steps: 56
+      model_dt: 0.05
+      batch_size: 2000
+      iteration_count: 1
+      motion_model: Omni
+      vx_std: 0.2
+      vy_std: 0.2
+      wz_std: 0.4
+      vx_max: 0.4
+      vx_min: -0.2
+      vy_max: 0.2
+      wz_max: 0.8
+      prune_distance: 1.7
+      transform_tolerance: 0.3
+      temperature: 0.3
+      gamma: 0.015
+      visualize: false
 global_costmap:
   global_costmap:
     ros__parameters:
