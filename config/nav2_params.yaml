@@ -188,6 +188,12 @@ local_costmap:
           # commands -> velocity_smoother brings the robot to zero.
           expected_update_rate: 0.5
           observation_persistence: 0.0
+      inflation_layer:
+        plugin: nav2_costmap_2d::InflationLayer
+        inflation_radius: 0.55
+        cost_scaling_factor: 3.0
+      always_send_full_costmap: true
+
 global_costmap:
   global_costmap:
     ros__parameters:
