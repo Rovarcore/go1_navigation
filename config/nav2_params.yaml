@@ -278,3 +278,8 @@ lifecycle_manager_localization:
   ros__parameters:
     bond_timeout: 4.0
 
+lifecycle_manager_navigation:
+  ros__parameters:
+    # A node that stops answering for 4 s brings all navigation nodes down (the controller
+    # publishes zero on deactivation, the dog stops 250 ms after the last command).
+    bond_timeout: 4.0
