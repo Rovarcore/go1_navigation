@@ -288,6 +288,20 @@ velocity_smoother:
     # No input for 0.5 s (controller blocked on a stale costmap, node down) -> decelerate to zero.
     velocity_timeout: 0.5
 
+collision_monitor:
+  ros__parameters:
+    base_frame_id: base_link
+    odom_frame_id: odom
+    cmd_vel_in_topic: cmd_vel_smoothed
+    cmd_vel_out_topic: cmd_vel
+    transform_tolerance: 0.3
+    # Humble: a source older than this is IGNORED (no stop), see README "Limits".
+    source_timeout: 0.5
+    base_shift_correction: true
+    stop_pub_timeout: 2.0
+    polygons: [PolygonStop, PolygonSlow, FootprintApproach]
+    # Footprint + 0.05 m. Most of it lies inside the LiDAR blind range (0.35 m): effective only
+    # behind the robot; FootprintApproach is the main protection.
 lifecycle_manager_localization:
   ros__parameters:
     bond_timeout: 4.0
