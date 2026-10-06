@@ -274,6 +274,20 @@ behavior_server:
     min_rotational_vel: 0.3
     rotational_acc_lim: 1.5
 
+velocity_smoother:
+  ros__parameters:
+    smoothing_frequency: 20.0
+    scale_velocities: false
+    # Kiss-ICP odometry has no twist: closed loop feedback is not possible.
+    feedback: OPEN_LOOP
+    max_velocity: [0.4, 0.2, 0.8]
+    min_velocity: [-0.2, -0.2, -0.8]
+    max_accel: [0.5, 0.5, 1.5]
+    max_decel: [-1.0, -1.0, -2.0]
+    deadband_velocity: [0.0, 0.0, 0.0]
+    # No input for 0.5 s (controller blocked on a stale costmap, node down) -> decelerate to zero.
+    velocity_timeout: 0.5
+
 lifecycle_manager_localization:
   ros__parameters:
     bond_timeout: 4.0
