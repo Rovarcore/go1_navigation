@@ -322,6 +322,16 @@ collision_monitor:
       enabled: true
     # Simulates the footprint along the current command and scales it down to keep at least
     # time_before_collision before a contact.
+    FootprintApproach:
+      type: polygon
+      action_type: approach
+      footprint_topic: /local_costmap/published_footprint
+      time_before_collision: 1.2
+      simulation_time_step: 0.1
+      max_points: 3
+      visualize: false
+      enabled: true
+    observation_sources: [scan]
 lifecycle_manager_localization:
   ros__parameters:
     bond_timeout: 4.0
