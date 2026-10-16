@@ -332,6 +332,13 @@ collision_monitor:
       visualize: false
       enabled: true
     observation_sources: [scan]
+    scan:
+      type: scan
+      topic: /scan
+      enabled: true
+
+# Lifecycle managers: autostart and node_names come from the launch files (arguments
+# 'autostart', lists LIFECYCLE_NODES); only the bond settings are set here.
 lifecycle_manager_localization:
   ros__parameters:
     bond_timeout: 4.0
