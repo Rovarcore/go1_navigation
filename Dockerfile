@@ -45,3 +45,37 @@ RUN --mount=type=secret,id=passwd,required=true \
 ARG HOME_DIR=/home/${USERNAME}
 WORKDIR ${HOME_DIR}/ros_ws
 
+# Workspace dependencies through rosdep (package.xml is the single source of truth).
+COPY --chown=${USER_UID}:${USER_GID} ros_ws/src ./src
+RUN apt-get update \
+    && rosdep update --rosdistro "${ROS_DISTRO}" \
+    && rosdep install --from-paths src --ignore-src --rosdistro "${ROS_DISTRO}" -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -rf /root/.ros/rosdep \
+    && chown "${USER_UID}:${USER_GID}" "${HOME_DIR}/ros_ws"
+
+USER ${USERNAME}
+RUN source "/opt/ros/${ROS_DISTRO}/setup.bash" \
+    && colcon build --event-handlers console_cohesion+ \
+    && rm -rf build log
+
+# Runtime configuration: also mounted read-only by run.sh / docker-compose.yaml, so it can be
+# edited without rebuilding the image.
+COPY --chown=${USER_UID}:${USER_GID} config ${HOME_DIR}/config
+COPY --chown=${USER_UID}:${USER_GID} maps ${HOME_DIR}/maps
+COPY --chown=${USER_UID}:${USER_GID} cyclonedds_config.xml ${HOME_DIR}/cyclonedds_config.xml
+COPY --chmod=755 entrypoint.sh /entrypoint.sh
+
+ENV ROS_DISTRO=${ROS_DISTRO} \
+    ROS_DOMAIN_ID=7 \
+    ROS_LOCALHOST_ONLY=0 \
+    RMW_IMPLEMENTATION=rmw_cyclonedds_cpp \
+    CYCLONEDDS_URI=file://${HOME_DIR}/cyclonedds_config.xml \
+    GO1_NAV_PARAMS=${HOME_DIR}/config/nav2_params.yaml \
+    GO1_NAV_MAP=${HOME_DIR}/maps/links/map.yaml \
+    GO1_NAV_RVIZ=${HOME_DIR}/config/go1_navigation.rviz \
+    QT_X11_NO_MITSHM=1
+
+WORKDIR ${HOME_DIR}
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["ros2", "launch", "go1_navigation_bringup", "go1_navigation_launch.py"]
