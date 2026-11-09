@@ -27,3 +27,21 @@ RUN apt-get update \
         sudo \
     && rm -rf /var/lib/apt/lists/*
 
+# Non-root user, same uid/gid as the host user (X11 access, files written in mounted folders).
+RUN groupadd --gid "${USER_GID}" "${USERNAME}" \
+    && useradd --uid "${USER_UID}" --gid "${USER_GID}" --create-home --shell /bin/bash "${USERNAME}" \
+    && usermod -aG sudo "${USERNAME}"
+
+# passwd.txt: line 1 root password, line 2 user password; text after '#' is ignored.
+RUN --mount=type=secret,id=passwd,required=true \
+    read_pw() { sed -n "${1}p" /run/secrets/passwd | sed 's/#.*//' | tr -d '[:space:]'; } \
+    && root_pw="$(read_pw 1)" && user_pw="$(read_pw 2)" \
+    && if [ -z "${root_pw}" ] || [ -z "${user_pw}" ]; then \
+         echo "passwd.txt must hold the root password on line 1 and the user password on line 2" >&2; exit 1; \
+       fi \
+    && echo "root:${root_pw}" | chpasswd \
+    && echo "${USERNAME}:${user_pw}" | chpasswd
+
+ARG HOME_DIR=/home/${USERNAME}
+WORKDIR ${HOME_DIR}/ros_ws
+
