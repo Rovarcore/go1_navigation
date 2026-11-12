@@ -1,0 +1,7 @@
+# Keep secrets and build output out of the build context (passwd.txt goes in as a BuildKit secret).
+passwd.txt
+.git
+ros_ws/build
+ros_ws/install
+ros_ws/log
+**/__pycache__

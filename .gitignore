@@ -1,0 +1,9 @@
+# secrets (passwd.txt.example is the committed template)
+passwd.txt
+
+# colcon output
+ros_ws/build/
+ros_ws/install/
+ros_ws/log/
+
+__pycache__/
