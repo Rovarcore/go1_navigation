@@ -30,3 +30,24 @@ launch files only: no custom nodes, plugins or behavior trees.
 | `maps/links/` | test map (copied from go1_teach_repeat `maps/links`) |
 | `ros_ws/src/go1_navigation_bringup` | launch files (`go1_navigation_launch.py`, `localization_launch.py`, `navigation_launch.py`) |
 
+## Build and run
+
+```bash
+cp passwd.txt.example passwd.txt   # set the passwords
+./build.sh
+# zenoh_client must be running (dog topics in ROS_DOMAIN_ID 7)
+xhost +SI:localuser:$(id -un)
+docker compose up                  # or: ./run.sh ros2 launch go1_navigation_bringup go1_navigation_launch.py
+```
+
+`passwd.txt` reaches the build as a BuildKit secret: it is not stored in any image layer.
+`config/` and `maps/` are mounted read-only, so parameters can be changed without rebuilding.
+
+Launch arguments (`ros2 launch go1_navigation_bringup go1_navigation_launch.py --show-args`):
+`params_file`, `map`, `rviz_config` (defaults from `GO1_NAV_PARAMS`, `GO1_NAV_MAP`, `GO1_NAV_RVIZ`),
+`use_rviz`, `use_localization`, `use_sim_time`, `autostart`, `use_respawn`, `log_level`.
+`GO1_NAV_IFACE` forces the DDS network interface (default: interface of the default route).
+
+Operator workflow in RViz2: "2D Pose Estimate" for the initial pose, then "Nav2 Goal" (or
+"2D Goal Pose", topic `/goal_pose`); the "Navigation 2" panel shows the state and cancels the goal.
+
