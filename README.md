@@ -51,3 +51,22 @@ Launch arguments (`ros2 launch go1_navigation_bringup go1_navigation_launch.py -
 Operator workflow in RViz2: "2D Pose Estimate" for the initial pose, then "Nav2 Goal" (or
 "2D Goal Pose", topic `/goal_pose`); the "Navigation 2" panel shows the state and cancels the goal.
 
+## Interfaces used
+
+From `helios16p_kiss-icp_cyclone` and the zenoh allow lists (`zenoh_go1/zenoh_config_router_demo.json`,
+`zenoh_client/zenoh_config_demo.json`): the laptop receives `/scan`, `/tf`, `/tf_static`,
+`/kiss/odometry` and publishes `/cmd_vel`. The point cloud does not reach the laptop.
+
+| Interface | Source | Used by |
+|---|---|---|
+| `/scan` LaserScan, frame `rslidar`, 10 Hz, from the LiDAR plane up to +1 m, 0.35-8 m | pointcloud_to_laserscan on the Jetson | amcl, costmaps, collision_monitor |
+| TF `odom -> base_link` | Kiss-ICP | everything |
+| TF `base_link -> rslidar` (identity) | static publisher on the dog | everything |
+| `/kiss/odometry` (pose only, twist always zero) | Kiss-ICP | bt_navigator, controller_server |
+| `/cmd_vel` Twist (`linear.x`, `linear.y`, `angular.z`) | collision_monitor output | unitree_nav cmd_processor |
+| TF `map -> odom` | amcl (the dog runs with `nomap:=True`) | |
+
+Footprint `x in [-0.35, 0.25], y in [-0.15, 0.15]` in `base_link` (= LiDAR origin, 0.05 m ahead of
+the trunk centre): Go1 body from `go1_description` (trunk 0.376 m, front sensors at +0.28 m, feet at
++-0.147 m laterally) with a margin for the leg swing. To be checked on the robot.
+
