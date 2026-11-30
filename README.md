@@ -70,3 +70,17 @@ Footprint `x in [-0.35, 0.25], y in [-0.15, 0.15]` in `base_link` (= LiDAR origi
 the trunk centre): Go1 body from `go1_description` (trunk 0.376 m, front sensors at +0.28 m, feet at
 +-0.147 m laterally) with a margin for the leg swing. To be checked on the robot.
 
+## Components (Nav2 Humble, verified on the `humble` branch, v1.1.20)
+
+| Package / plugin | Role |
+|---|---|
+| `nav2_map_server`, `nav2_amcl` (OmniMotionModel) | map and localization (`map -> odom`) |
+| `nav2_bt_navigator` | NavigateToPose, `/goal_pose` subscription, default tree `navigate_to_pose_w_replanning_and_recovery.xml` (replans at 1 Hz, ClearCostmap / Spin / Wait / BackUp, 6 retries, then abort) |
+| `nav2_planner` + `nav2_navfn_planner/NavfnPlanner` | global path on the global costmap (static map + scan + inflation) |
+| `nav2_controller` + `nav2_mppi_controller::MPPIController` (Omni) | local control on the 5x5 m local costmap (scan + inflation) |
+| `nav2_behaviors` (Spin, BackUp, Wait) | recoveries |
+| `nav2_velocity_smoother` | acceleration limits; zero after 0.5 s without input |
+| `nav2_collision_monitor` | slowdown and approach (time to collision) on `/scan`, last block before `/cmd_vel` |
+| `nav2_lifecycle_manager` | startup and bond (4 s): a dead node brings the stack down |
+| `nav2_rviz_plugins` | Nav2 Goal tool, Navigation 2 panel, particle cloud |
+
