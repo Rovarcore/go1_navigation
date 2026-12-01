@@ -84,3 +84,14 @@ the trunk centre): Go1 body from `go1_description` (trunk 0.376 m, front sensors
 | `nav2_lifecycle_manager` | startup and bond (4 s): a dead node brings the stack down |
 | `nav2_rviz_plugins` | Nav2 Goal tool, Navigation 2 panel, particle cloud |
 
+## Stop conditions (as implemented by the upstream sources)
+
+| Event | Behavior |
+|---|---|
+| Goal cancelled (RViz panel) | controller_server publishes zero; smoother decelerates |
+| Goal unreachable | default tree runs the recoveries, then aborts: controller publishes zero |
+| `/scan` older than 0.5 s | local costmap not current: controller_server stops publishing (waits) -> velocity_smoother decelerates to zero after 0.5 s |
+| Nav2 node down | bond lost after 4 s: all navigation nodes deactivated (controller publishes zero) |
+| Laptop, container or Wi-Fi lost | no command reaches the dog: cmd_processor zeroes the velocity 250 ms after the last `/cmd_vel` |
+| Obstacle on the commanded trajectory | MPPI avoids it if it is in the local costmap; collision_monitor slows down / scales the command to keep 1.2 s before contact |
+
