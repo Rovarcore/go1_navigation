@@ -95,3 +95,26 @@ the trunk centre): Go1 body from `go1_description` (trunk 0.376 m, front sensors
 | Laptop, container or Wi-Fi lost | no command reaches the dog: cmd_processor zeroes the velocity 250 ms after the last `/cmd_vel` |
 | Obstacle on the commanded trajectory | MPPI avoids it if it is in the local costmap; collision_monitor slows down / scales the command to keep 1.2 s before contact |
 
+## Limits
+
+- **Dynamic obstacles**: avoidance is reactive only. Costmaps are updated by each scan (marking and
+  raytrace clearing); no Humble component estimates or predicts the motion of obstacles. Slow moving
+  obstacles are handled like static ones refreshed at 10 Hz; fast ones are not guaranteed.
+- **Blind zones**: nothing closer than 0.35 m to the LiDAR (driver `min_distance`), nothing below the
+  LiDAR plane (pointcloud_to_laserscan `min_height: 0.0` in `rslidar`). Most of the stop polygon lies
+  in the blind range: the approach polygon (predictive) is the main protection.
+- **collision_monitor (Humble)** ignores a source older than `source_timeout` or never received: it
+  does not stop by itself on missing data (the stop comes from the costmap / smoother chain above).
+  It also processes only when a command arrives.
+- **Clocks**: data freshness uses header stamps (collision_monitor `source_timeout`, TF lookups).
+  The dog uses the LiDAR clock (`use_lidar_clock: true`). Laptop and dog clocks are assumed
+  synchronized; with unsynchronized clocks the stack is not reliable.
+- **Odometry without twist**: Kiss-ICP publishes pose only, so the smoother runs open loop and MPPI
+  starts every rollout from zero velocity.
+- **Rays without a hit do not clear** (`inf_is_valid: false`): an obstacle that left in front of open
+  space may stay in the costmap until a ClearCostmap recovery.
+
+- **Recoveries with a stale scan**: Spin / BackUp check collisions on the local costmap, which is no
+  longer updated when `/scan` stops; the collision monitor ignores the stale source. A recovery that
+  starts with a stale scan runs to its end (BackUp 0.30 m at 0.05 m/s, Spin 1.57 rad).
+
