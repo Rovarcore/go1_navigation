@@ -118,3 +118,20 @@ the trunk centre): Go1 body from `go1_description` (trunk 0.376 m, front sensors
   longer updated when `/scan` stops; the collision monitor ignores the stale source. A recovery that
   starts with a stale scan runs to its end (BackUp 0.30 m at 0.05 m/s, Spin 1.57 rad).
 
+## Tests
+
+`colcon test` runs flake8, xmllint and a pytest that loads every launch file.
+
+Container smoke test (2026-12-04, `--memory=512m`, `ROS_LOCALHOST_ONLY=1`, static TF and a test
+LaserScan publisher in place of the dog, robot not moving):
+
+| Check | Result |
+|---|---|
+| all lifecycle nodes active, `map -> odom` from amcl after the initial pose | ok |
+| goal then cancel | `CANCELED`, `/cmd_vel` zero 0.07 s after the cancel |
+| goal then `/scan` stopped | controller silent after 0.54 s, `/cmd_vel` zero 1.39 s after the last scan |
+| fixed 0.3 m/s on `cmd_vel_smoothed`, object 0.6 m / 0.45 m ahead | `/cmd_vel` 0.25 / 0.125 m/s (approach) |
+| same, `/scan` stopped | `/cmd_vel` stays 0.3 m/s (Humble collision_monitor ignores the source) |
+
+Still to verify on the real Go1: localization on the map, avoidance while moving, footprint, stop
+distances, Wi-Fi loss (cmd_processor 250 ms timeout), CPU load of MPPI on the laptop.
