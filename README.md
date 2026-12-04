@@ -133,5 +133,24 @@ LaserScan publisher in place of the dog, robot not moving):
 | fixed 0.3 m/s on `cmd_vel_smoothed`, object 0.6 m / 0.45 m ahead | `/cmd_vel` 0.25 / 0.125 m/s (approach) |
 | same, `/scan` stopped | `/cmd_vel` stays 0.3 m/s (Humble collision_monitor ignores the source) |
 
+Kinematic test (2026-12-04, 3 runs per case): a test-only stand-in for the dog (not in this repo)
+integrates `/cmd_vel` (250 ms hold like cmd_processor, first-order lag 0.15 s), publishes
+`odom -> base_link`, pose-only `/kiss/odometry` and a `/scan` ray-cast on the links map plus
+cylinders (r 0.25 m), LiDAR blind range occluding. Perfect odometry, no Wi-Fi latency, synced clocks.
+Corridor goal 8.6 m from (-3.1, 4.12) to (5.4, 5.37).
+
+| Case | Result (3/3 unless noted) |
+|---|---|
+| free corridor | SUCCEEDED, 25 s, final error 0.10-0.12 m |
+| static obstacle on the path | SUCCEEDED, min clearance 0.30-0.31 m |
+| obstacle crossing at 0.4 m/s | SUCCEEDED, min clearance 0.28-0.35 m |
+| obstacle head-on at 0.3 m/s | SUCCEEDED, min clearance 0.13-0.21 m |
+| corridor closed by a wall of obstacles | inconsistent: 1 SUCCEEDED by a 37 m detour, 1 ABORTED after 34 s, 1 still running at 240 s; in the aborted run the rear corner touched a single map cell (5 cm) inside the blind range |
+| goal inside a wall | SUCCEEDED 0.43-0.46 m from the requested goal (planner tolerance 0.25 m + goal checker 0.25 m) |
+| cancel at 0.37 m/s | stopped in 0.52-0.69 s, 0.07-0.09 m |
+| `/scan` lost at 0.37 m/s | stopped in 1.40-1.45 s, 0.40-0.42 m; the goal stays active, no abort |
+| `/scan` lost for 5 s then back | robot resumes by itself 0.4 s after the scan comes back |
+| controller_server killed at 0.38 m/s | translation stopped in 1.0-2.9 s, 0.11-0.26 m; the tree then runs a Spin recovery (0.8 rad/s) until the lifecycle manager brings the stack down (bond 4 s) |
+
 Still to verify on the real Go1: localization on the map, avoidance while moving, footprint, stop
 distances, Wi-Fi loss (cmd_processor 250 ms timeout), CPU load of MPPI on the laptop.
