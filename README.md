@@ -90,7 +90,7 @@ the trunk centre): Go1 body from `go1_description` (trunk 0.376 m, front sensors
 |---|---|
 | Goal cancelled (RViz panel) | controller_server publishes zero; smoother decelerates |
 | Goal unreachable | default tree runs the recoveries, then aborts: controller publishes zero |
-| `/scan` older than 0.5 s | local costmap not current: controller_server stops publishing (waits) -> velocity_smoother decelerates to zero after 0.5 s |
+| `/scan` older than 0.5 s | local costmap not current: controller_server stops publishing (waits) -> velocity_smoother decelerates to zero after 0.5 s; the goal stays active and the robot resumes by itself when the scan returns (see "Accepted behaviors") |
 | Nav2 node down | bond lost after 4 s: all navigation nodes deactivated (controller publishes zero) |
 | Laptop, container or Wi-Fi lost | no command reaches the dog: cmd_processor zeroes the velocity 250 ms after the last `/cmd_vel` |
 | Obstacle on the commanded trajectory | MPPI avoids it if it is in the local costmap; collision_monitor slows down / scales the command to keep 1.2 s before contact |
@@ -199,3 +199,47 @@ error of reached goals still includes the amcl error (0.04-0.24 m in these runs)
 repository's `config/` is mounted):
 `./bench.sh <label> 3 goal_in_wall goal_inscribed goal_near_wall_valid goal_on_obstacle free static crossing headon`
 then `python3 analyze.py results/<label>`.
+
+## Accepted behaviors
+
+### 2. Scan loss: the goal stays active and the robot resumes by itself (2026-12-04, accepted)
+
+**Behavior.** When `/scan` stops, the robot stops (1.29-1.38 s, 0.35-0.39 m at 0.37 m/s), but the
+NavigateToPose goal never ends; when the scan returns the robot continues the navigation without any
+operator action.
+
+**Root cause** (launch logs and Humble sources). Without scans amcl stops updating `map -> odom`;
+FollowPath fails on the TF lookup and the default tree starts its recoveries. Then
+`controller_server` waits for a current local costmap in an unbounded loop that does not check for
+cancel (`while (!costmap_ros_->isCurrent())`, Humble `controller_server.cpp`) and the planner stops
+returning too (after about 10 s). No action returns a result, so the 6 retries of the tree are never
+used up. Jazzy bounds this wait with `costmap_update_timeout`; Humble and Iron do not have it.
+
+**Decision.** Accepted as is (owner, 2026-12-04): no custom watchdog, no backport, no tree change.
+Considered and rejected: A, a scan watchdog node cancelling the goal (custom code); B, backport of the
+Jazzy `costmap_update_timeout` (patched Nav2); D, the official Humble tree without recoveries
+`navigate_w_replanning_time.xml` (not tested, drops every recovery).
+
+**Measurements** (testbench label `p2_before`, 3 runs each, goal 8.6 m along the corridor, scan lost
+10 s after the goal):
+
+| Case | Result |
+|---|---|
+| scan lost for 60 s | stopped after 1.29 / 1.36 / 1.38 s; goal still active after 60 s, no motion during the outage |
+| scan lost for 5 s, then back | robot moving again 0.41-0.48 s after the scan returns; in run 1 on the old path (new path at +0.79 s) |
+| scan lost for 30 s, then back | SUCCEEDED 3/3 (final 0.13 / 0.19 / 0.16 m, no contact); new path at +0.55 / +0.46 / +0.06 s, first command at +0.61 / +0.53 / +0.66 s; FollowPath fails twice in the first 0.6 s (TF, empty path) in every run, and in run 1 this started a Spin recovery (1.57 rad, +0.63 to +3.03 s) before driving on |
+| cancel 3 s into the outage | CANCELED after 0.03-0.04 s, no motion when the scan returns |
+| cancel 20 s into the outage | CANCELED after 0.50 / 0.57 / 0.63 s, no motion when the scan returns |
+
+**Consequences for the operator.**
+- After a scan or Wi-Fi outage of any length the robot resumes the goal without confirmation, and it
+  may first run a recovery (Spin 1.57 rad) as soon as the data returns.
+- During the outage the goal is shown as running; only the logs report the stale scan. To stop the
+  mission, cancel the goal (RViz "Navigation 2" panel): the cancel is applied during the outage and
+  the robot does not move when the data returns.
+- On the real robot the most likely cause is a Wi-Fi drop, which also stops `/cmd_vel` and the
+  odometry: the dog stops by itself 250 ms after the last command (cmd_processor).
+
+**Reproduce.** From `HELIOS_PROJECT/go1_navigation_testbench`:
+`./bench.sh <label> 3 scan_off_long scan_blip scan_blip30 scan_cancel scan_cancel_late`
+then `python3 analyze.py results/<label>` and `python3 analyze_scan_events.py results/<label>`.
