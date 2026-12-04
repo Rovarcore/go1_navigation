@@ -133,7 +133,8 @@ LaserScan publisher in place of the dog, robot not moving):
 | fixed 0.3 m/s on `cmd_vel_smoothed`, object 0.6 m / 0.45 m ahead | `/cmd_vel` 0.25 / 0.125 m/s (approach) |
 | same, `/scan` stopped | `/cmd_vel` stays 0.3 m/s (Humble collision_monitor ignores the source) |
 
-Kinematic test (2026-12-04, 3 runs per case): a test-only stand-in for the dog (not in this repo)
+Kinematic test (2026-12-04, 3 runs per case): a test-only stand-in for the dog, kept outside this
+repository in `HELIOS_PROJECT/go1_navigation_testbench`
 integrates `/cmd_vel` (250 ms hold like cmd_processor, first-order lag 0.15 s), publishes
 `odom -> base_link`, pose-only `/kiss/odometry` and a `/scan` ray-cast on the links map plus
 cylinders (r 0.25 m), LiDAR blind range occluding. Perfect odometry, no Wi-Fi latency, synced clocks.
@@ -146,7 +147,7 @@ Corridor goal 8.6 m from (-3.1, 4.12) to (5.4, 5.37).
 | obstacle crossing at 0.4 m/s | SUCCEEDED, min clearance 0.28-0.35 m |
 | obstacle head-on at 0.3 m/s | SUCCEEDED, min clearance 0.13-0.21 m |
 | corridor closed by a wall of obstacles | inconsistent: 1 SUCCEEDED by a 37 m detour, 1 ABORTED after 34 s, 1 still running at 240 s; in the aborted run the rear corner touched a single map cell (5 cm) inside the blind range |
-| goal inside a wall | SUCCEEDED 0.43-0.46 m from the requested goal (planner tolerance 0.25 m + goal checker 0.25 m) |
+| goal inside a wall | SUCCEEDED 0.43-0.46 m from the requested goal (before fix 1, now ABORTED: see "Fixed issues") |
 | cancel at 0.37 m/s | stopped in 0.52-0.69 s, 0.07-0.09 m |
 | `/scan` lost at 0.37 m/s | stopped in 1.40-1.45 s, 0.40-0.42 m; the goal stays active, no abort |
 | `/scan` lost for 5 s then back | robot resumes by itself 0.4 s after the scan comes back |
@@ -154,3 +155,47 @@ Corridor goal 8.6 m from (-3.1, 4.12) to (5.4, 5.37).
 
 Still to verify on the real Go1: localization on the map, avoidance while moving, footprint, stop
 distances, Wi-Fi loss (cmd_processor 250 ms timeout), CPU load of MPPI on the laptop.
+
+## Fixed issues
+
+### 1. Goal inside a wall reported as reached (2026-12-04)
+
+**Problem.** A goal on a wall cell (1.5, 6.72) of the links map ended SUCCEEDED with the robot
+0.45-0.49 m away; a goal on an obstacle not in the map was never completed (robot circling it for
+240 s, 25-33 m travelled, timeout).
+
+**Root cause.** `nav2_navfn_planner` (Humble `navfn_planner.cpp`, `makePlan`) with `tolerance > 0`
+replaces a goal whose cell is lethal or inscribed (cost >= 253, i.e. the 0.30 m wide footprint would
+overlap the obstacle) with the nearest reachable cell inside a +-tolerance square, without failing.
+`controller_server` checks arrival against the last pose of the path (`end_pose_ = path.poses.back()`),
+so the goal checker (0.25 m) was satisfied around the substitute goal. The measured plan end was
+0.25 m from the requested goal. Discarded: goal checker too loose (valid goals end 0.18-0.23 m away,
+inside its 0.25 m); localization (amcl error 0.01-0.18 m adds to the final error but does not move
+the goal).
+
+**Fix.** `planner_server.GridBased.tolerance: 0.0` (was 0.25): the planner plans to the requested
+goal or fails. Goals on free or inflated cells (cost < 253) are planned exactly as before.
+
+**Verification** (3 runs each, labels `p1_before` / `p1_after` in the testbench, effective parameters
+recorded with `ros2 param get` in every run):
+
+| Case | Before (tolerance 0.25) | After (tolerance 0.0) |
+|---|---|---|
+| goal in a wall (1.5, 6.72) | SUCCEEDED x3, final 0.49 / 0.45 / 0.45 m | ABORTED x3 after 20.9 s, robot moved 0.32 m (recoveries), no contact |
+| goal 0.125 m from a wall, inside the inscribed radius (0.0, 6.45) | SUCCEEDED x3, final 0.29 / 0.35 / 0.31 m | ABORTED x3 after 20.8-20.9 s, moved 0.31-0.32 m |
+| valid goal near a wall, footprint clearance 0.11 m (0.2, 6.15) | SUCCEEDED x3, final 0.19 / 0.21 / 0.23 m | SUCCEEDED x3, final 0.21 / 0.18 / 0.20 m |
+| goal on an obstacle not in the map (r 0.25 m) | no end x3 (timeout 240 s, 25-33 m travelled) | ABORTED x3 after 48-51 s, min clearance 0.15 / 0.21 / 0.21 m, no contact |
+| regression free | | SUCCEEDED x3, final 0.14 / 0.10 / 0.10 m |
+| regression static obstacle | | SUCCEEDED x3, min clearance 0.31 / 0.31 / 0.30 m |
+| regression crossing obstacle | | SUCCEEDED x3, min clearance 0.33 / 0.31 / 0.33 m |
+| regression head-on obstacle | | SUCCEEDED x3, min clearance 0.17 / 0.15 / 0.20 m |
+
+**Residual limits.** Before aborting an impossible goal the default tree runs its recoveries (Spin,
+Wait, BackUp 0.30 m), so the robot still moves about 0.3 m (see issue 3, recoveries). A goal on a
+cell that a person or object occupies at that moment is now refused instead of replaced. The final
+error of reached goals still includes the amcl error (0.04-0.24 m in these runs).
+
+**Reproduce.** From `HELIOS_PROJECT/go1_navigation_testbench` (image `go1_navigation:latest`, this
+repository's `config/` is mounted):
+`./bench.sh <label> 3 goal_in_wall goal_inscribed goal_near_wall_valid goal_on_obstacle free static crossing headon`
+then `python3 analyze.py results/<label>`.
