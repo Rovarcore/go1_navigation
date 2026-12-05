@@ -313,8 +313,10 @@ touches map cells at the same cluttered spot (-7.8, 0.55).
   treats unknown map cells as empty and transparent (the scan clears them); reverted because it cannot
   be verified there.
 
-**Open.** Localization accuracy (amcl 0.3-0.5 m off in cluttered or unmapped areas, even with perfect
-odometry in the testbench) is the next issue to analyze; the closed corridor stays open until then.
+**Open.** The closed corridor stays open. The amcl errors quoted above come from the last
+`/amcl_pose` message, which is stale between amcl updates; measured on the current TF estimate the
+error in that cluttered area is 0.14-0.17 m median and up to 0.5 m (see issue 5). The local costmap
+is in `odom` and uses only the scan, so these contacts do not depend on amcl.
 
 **Measurements** (3 runs each; testbench labels `p4_before`, `p4_after` = static layer,
 `p4_after2` = static layer + `allow_unknown: false`):
@@ -329,3 +331,32 @@ Trajectory plots: `results/blocked_p4_*.png` in the testbench (`plot_runs.py`).
 
 **Reproduce.** From `HELIOS_PROJECT/go1_navigation_testbench`:
 `./bench.sh <label> 3 blocked turn_near_speckle turn_near_wall` then `python3 analyze.py results/<label>`.
+
+
+### 5. Localization accuracy (2026-12-05, accepted)
+
+**Measurement fix.** Issues 1 and 4 compared the true pose with the last `/amcl_pose`; amcl
+publishes it only after an update (every `update_min_d` 0.2 m / `update_min_a` 0.2 rad of motion,
+Humble `amcl_node.cpp`), so those values were partly stale. The testbench now records the current
+estimate, TF `map -> base_link`, at 20 Hz.
+
+**Measurements** (testbench label `p5_before`, 3 runs each, perfect simulated odometry, 1 cm scan noise):
+
+| Scenario | Median error | p95 | Max | Max yaw error |
+|---|---|---|---|---|
+| free corridor | 0.069 / 0.045 / 0.046 m | 0.18 / 0.21 / 0.20 m | 0.18 / 0.21 / 0.21 m (at the goal, mostly across the corridor) | 0.04 rad |
+| static obstacle | 0.053 / 0.058 / 0.115 m | 0.19 / 0.19 / 0.17 m | 0.21 / 0.19 / 0.19 m | 0.05 rad |
+| closed corridor (cluttered, partly unmapped area) | 0.143 / 0.143 / 0.166 m | 0.41 / 0.37 / 0.34 m | 0.51 / 0.50 / 0.49 m | 0.13-0.15 rad |
+
+**Impact.** Obstacle avoidance does not depend on amcl (local costmap in `odom`, scan only). amcl sets
+the final accuracy at the goal (0.12-0.16 m in these runs, inside the 0.25 m tolerance) and where the
+global path lies; in cluttered or unmapped areas the path can be shifted by up to about 0.5 m.
+
+**Decision.** Accepted as is (owner, 2026-12-05): amcl keeps the Humble defaults (`sigma_hit` 0.2,
+`z_rand` 0.5, `alpha1-5` 0.2; `max_beams` 60 set in `nav2_params.yaml`). Tuning them in the
+testbench would fit its idealized odometry, sensor and world (identical to the map) and could be worse
+on the robot, where Kiss-ICP diverges on some trajectories. Recommended later: tune on real bags with
+Vicon ground truth (the recordings mentioned in the `wss` README) and a map of the same environment.
+
+**Reproduce.** From `HELIOS_PROJECT/go1_navigation_testbench`: `./bench.sh <label> 3 free static blocked`
+then `python3 analyze.py results/<label>` (`loc_err_m`, `loc_yaw_err_rad`).
