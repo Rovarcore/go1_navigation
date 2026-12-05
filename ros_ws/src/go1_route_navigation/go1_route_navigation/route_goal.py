@@ -36,6 +36,7 @@ class RouteGoal(Node):
         self.create_subscription(PoseStamped, 'route_goal', self.on_goal, 1)
 
         self.request = 0          # id of the latest clicked point: older answers are ignored
+        self.route = 0            # id of the latest route sent to the waypoint follower
         self.current_waypoint = None
         self.waypoint_count = 0
         self.get_logger().info('Waiting for a point on /route_goal (Rviz "Route Goal" tool)')
@@ -103,10 +104,12 @@ class RouteGoal(Node):
             o.x, o.y, o.z, o.w = quaternion_from_yaw(yaw)
             follow_goal.poses.append(pose)
 
+        self.route += 1
+        route = self.route
         self.current_waypoint = None
         self.waypoint_count = len(waypoints)
         future = self.follow_client.send_goal_async(follow_goal, self.on_feedback)
-        future.add_done_callback(self.on_follow_accepted)
+        future.add_done_callback(lambda f: self.on_follow_accepted(f, route))
 
     def on_feedback(self, feedback):
         index = feedback.feedback.current_waypoint
@@ -114,14 +117,18 @@ class RouteGoal(Node):
             self.current_waypoint = index
             self.get_logger().info(f'Waypoint {index + 1}/{self.waypoint_count}')
 
-    def on_follow_accepted(self, future):
+    def on_follow_accepted(self, future, route):
         handle = future.result()
         if not handle.accepted:
             self.get_logger().error('waypoint_follower refused the route')
             return
-        handle.get_result_async().add_done_callback(self.on_follow_result)
+        handle.get_result_async().add_done_callback(lambda f: self.on_follow_result(f, route))
 
-    def on_follow_result(self, future):
+    def on_follow_result(self, future, route):
+        if route != self.route:
+            # The waypoint follower ends a preempted goal as aborted: not a failure.
+            self.get_logger().info('Route replaced by a new point')
+            return
         answer = future.result()
         missed = list(answer.result.missed_waypoints)
         if answer.status == GoalStatus.STATUS_SUCCEEDED and not missed:
