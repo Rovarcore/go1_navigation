@@ -91,7 +91,7 @@ the trunk centre): Go1 body from `go1_description` (trunk 0.376 m, front sensors
 | Goal cancelled (RViz panel) | controller_server publishes zero; smoother decelerates |
 | Goal unreachable | default tree runs the recoveries, then aborts: controller publishes zero |
 | `/scan` older than 0.5 s | local costmap not current: controller_server stops publishing (waits) -> velocity_smoother decelerates to zero after 0.5 s; the goal stays active and the robot resumes by itself when the scan returns (see "Accepted behaviors") |
-| Nav2 node down | bond lost after 4 s: all navigation nodes deactivated (controller publishes zero) |
+| Nav2 node down | bond lost after 4 s: all navigation nodes deactivated in reverse order, collision_monitor first (no more output); a crashed controller_server stops publishing and the smoother decelerates; before the bond expires the default tree may run a Spin recovery (see "Accepted behaviors" 3) |
 | Laptop, container or Wi-Fi lost | no command reaches the dog: cmd_processor zeroes the velocity 250 ms after the last `/cmd_vel` |
 | Obstacle on the commanded trajectory | MPPI avoids it if it is in the local costmap; collision_monitor slows down / scales the command to keep 1.2 s before contact |
 
@@ -243,3 +243,44 @@ Jazzy `costmap_update_timeout` (patched Nav2); D, the official Humble tree witho
 **Reproduce.** From `HELIOS_PROJECT/go1_navigation_testbench`:
 `./bench.sh <label> 3 scan_off_long scan_blip scan_blip30 scan_cancel scan_cancel_late`
 then `python3 analyze.py results/<label>` and `python3 analyze_scan_events.py results/<label>`.
+
+### 3. Controller crash: Spin recovery before the stack shuts down (2026-12-05, accepted)
+
+**Behavior.** After `controller_server` dies while the robot moves, translation stops, then the robot
+turns in place by about 90 degrees at 0.8 rad/s before the lifecycle manager shuts navigation down.
+
+**Sequence** (launch logs, identical in the 3 runs): the next FollowPath goal is not acknowledged within
+`default_server_timeout` and the BT node returns FAILURE; the local ClearCostmap service times out (the
+costmap lived in the dead process); the default tree runs its Spin recovery (1.57 rad, about 2.4 s),
+retries FollowPath (fails again) and starts Wait; about 4 s after the crash the lifecycle manager detects
+the lost bond and deactivates the navigation nodes in reverse order, collision_monitor first (output
+stops), then one node every 1.1 s; the goal ends ABORTED.
+
+**Root cause.** Humble action results carry no error code (`nav2_msgs/action/FollowPath` result is
+`std_msgs/Empty`; error codes exist only in later distributions), so the default tree cannot tell a
+dead server from a blocked path and runs the same recoveries. During the Spin, behavior_server checks
+collisions on the last `local_costmap/costmap_raw` published by the dead process (frozen); the only live
+protection is collision_monitor on `/scan` (blind range 0.35 m). After a cancel no recovery runs (the
+tree is halted; 6/6 cancel runs of issue 2).
+
+**Decision.** Accepted as is (owner, 2026-12-05), to stay on the official default tree: later Nav2
+distributions add error codes and trees that skip recoveries a controller error cannot fix, which this
+keeps directly adoptable. Considered and rejected: E, `bond_timeout` 4.0 -> about 1.0 s (shorter, not
+avoided, risk of false alarms under load); D, official tree without recoveries (any failure aborts at
+once); F, copy of the default tree without Spin and BackUp (diverges from upstream, loses BackUp where
+MPPI finds no valid trajectory).
+
+**Measurements** (testbench label `p3_before`, `kill -9` of controller_server 10 s after the goal, robot at
+0.36-0.39 m/s):
+
+| Run | Translation stopped | Spin | Distance after the crash | Result |
+|---|---|---|---|---|
+| 1 | 0.81 s | +0.30 to +3.01 s, 1.74 rad | 0.18 m | ABORTED |
+| 2 | 0.82 s | +0.23 to +3.02 s, 1.76 rad | 0.17 m | ABORTED |
+| 3 | 1.00 s | +1.12 to +3.82 s, 1.75 rad | 0.27 m | ABORTED |
+
+Across all testbench runs Spin / BackUp ran only after failures or impossible goals (blocked corridor,
+goal in a wall / inscribed / on an obstacle, scan loss, controller crash), never in nominal navigation.
+
+**Reproduce.** From `HELIOS_PROJECT/go1_navigation_testbench`: `./bench.sh <label> 3 kill_ctrl` then
+`python3 analyze.py results/<label>`; the BT sequence is in each run's `launch.log`.
