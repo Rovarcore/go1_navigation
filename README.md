@@ -284,3 +284,48 @@ goal in a wall / inscribed / on an obstacle, scan loss, controller crash), never
 
 **Reproduce.** From `HELIOS_PROJECT/go1_navigation_testbench`: `./bench.sh <label> 3 kill_ctrl` then
 `python3 analyze.py results/<label>`; the BT sequence is in each run's `launch.log`.
+
+### 4. Blocked corridor and contact inside the LiDAR blind range (2026-12-05, accepted, open)
+
+**Behavior.** With the corridor closed by a wall of obstacles the outcome is not repeatable
+(SUCCEEDED after a 38-59 m detour, or ABORTED after 230-250 s), and in some runs the footprint
+touches map cells at the same cluttered spot (-7.8, 0.55).
+
+**Findings.**
+- *Contact inside the blind range.* The LiDAR returns nothing within 0.35 m, so a mapped obstacle that
+  enters that range is no longer marked by the scan and the local costmap (scan only) loses it.
+  Reproduced deterministically (case `turn_near_speckle`: start with a 5 cm map cell 0.29 m from the
+  LiDAR, footprint clearance 0.04 m, turn towards it): contact 3/3, 1.45 s each. A long wall inside
+  the blind range does not cause contact (case `turn_near_wall`, 0/3): its farther part is seen and
+  inflated.
+- *Detours.* Every detour of the closed corridor passes through cells the map marks unknown (up to
+  30-82 % of a run's samples) and through cluttered unmapped areas, where amcl was 0.30-0.53 m off at
+  the contacts.
+
+**Changes tested and not adopted.**
+- Static layer in the local costmap (cycle 1): contact in `turn_near_speckle` 3/3 -> 0/3 (two batches),
+  regression 42/42 unchanged; MPPI found no valid trajectory at the start of that case (recoveries,
+  24-34 s instead of 13 s). The closed corridor still had contacts (2/3) where amcl was 0.34 m off.
+  Not adopted (owner, 2026-12-05): it couples local control to map age and localization (mapped
+  obstacles that moved, or a map shifted by a localization error, would appear near the robot) to
+  prevent a contact that needs a mapped obstacle inside the blind range.
+- `allow_unknown: false` for the planner (cycle 2): no measurable effect in the testbench, whose world
+  treats unknown map cells as empty and transparent (the scan clears them); reverted because it cannot
+  be verified there.
+
+**Open.** Localization accuracy (amcl 0.3-0.5 m off in cluttered or unmapped areas, even with perfect
+odometry in the testbench) is the next issue to analyze; the closed corridor stays open until then.
+
+**Measurements** (3 runs each; testbench labels `p4_before`, `p4_after` = static layer,
+`p4_after2` = static layer + `allow_unknown: false`):
+
+| Case | p4_before | p4_after | p4_after2 |
+|---|---|---|---|
+| closed corridor | SUCCEEDED, SUCCEEDED, ABORTED; contacts 0/3 | SUCCEEDED, ABORTED, ABORTED; contacts 2/3 (394, 922 samples) | SUCCEEDED, ABORTED, ABORTED; contacts 1/3 (96 samples) |
+| `turn_near_speckle` | SUCCEEDED 3/3, contact 3/3 (29 samples each) | SUCCEEDED 3/3, contact 0/3 | SUCCEEDED 3/3, contact 0/3 |
+| `turn_near_wall` | SUCCEEDED 3/3, contact 0/3 | SUCCEEDED 3/3, contact 0/3 | SUCCEEDED 3/3, contact 0/3 |
+
+Trajectory plots: `results/blocked_p4_*.png` in the testbench (`plot_runs.py`).
+
+**Reproduce.** From `HELIOS_PROJECT/go1_navigation_testbench`:
+`./bench.sh <label> 3 blocked turn_near_speckle turn_near_wall` then `python3 analyze.py results/<label>`.
