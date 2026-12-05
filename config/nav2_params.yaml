@@ -251,9 +251,8 @@ planner_server:
       plugin: nav2_navfn_planner/NavfnPlanner
       # 0: plan to the requested goal or fail. With a tolerance NavFn (Humble navfn_planner.cpp
       # makePlan) replaces a goal on a lethal / inscribed cell with the nearest reachable cell in a
-      # +-tolerance square, and the controller then checks arrival against that substitute (end of
-      # the path), so a goal inside a wall or on an obstacle was reported SUCCEEDED 0.45 m away.
-      # Goals on free or inflated cells are planned exactly, so they are not affected.
+      # +-tolerance square and the controller checks arrival against that substitute (end of the
+      # path): a goal inside a wall or on an obstacle would be reported as reached elsewhere.
       tolerance: 0.0
       use_astar: false
       allow_unknown: true
