@@ -23,11 +23,15 @@ What it does:
 
 - Stops when the goal is cancelled, when it cannot be reached, when /scan stops arriving or when the link with the laptop is lost.
 
-It uses **only upstream Navigation 2 Humble** components (apt ros-humble-* 1.1.20): the workspace holds launch files only, no custom nodes, plugins or behavior trees.
+- Optionally (second launch file, see Route) follows a route on a graph: a point clicked in Rviz is reached through the graph nodes, one node at a time as a Nav2 goal.
+
+It uses **only upstream Navigation 2 Humble** components (apt ros-humble-* 1.1.20): no custom plugins or behavior trees. go1_navigation_bringup holds launch files only; go1_route_navigation adds one small node (route_goal) that passes the route of the upstream route server to the upstream waypoint follower.
 
 The container workspace contains:
 
 - The ros2 humble go1_navigation_bringup package (launch files only)
+
+- The ros2 humble go1_route_navigation package (route launch file and the route_goal node)
 
 - A passwd.txt for configuring your users passwords (create it from passwd.txt.example, line 1 root, line 2 admin)
 
@@ -44,6 +48,8 @@ The container workspace contains:
 - A config folder with every configuration in use (nav2_params.yaml, go1_navigation.rviz), mounted into the container as /home/admin/config: edit and relaunch, without rebuilding
 
 - A maps folder with the test map (maps/links, from go1_teach_repeat)
+
+- A graphs folder with the route graphs (graphs/links/graph.geojson, placeholder nodes), mounted into the container as /home/admin/graphs
 
   **NOTE:* passwd.txt reaches the build as a BuildKit secret, it is not stored in any image layer. ROS_DOMAIN_ID is 7 and ROS_LOCALHOST_ONLY is 0, as zenoh_client.
 
@@ -75,11 +81,17 @@ The Humble nav2_bringup does not remap behavior_server and does not start collis
 go1_navigation/
 ├── Dockerfile, build.sh, run.sh, docker-compose.yaml, entrypoint.sh
 ├── cyclonedds_config.xml, passwd.txt.example
-├── config/        nav2_params.yaml, go1_navigation.rviz
+├── config/        nav2_params.yaml, go1_navigation.rviz, go1_route.rviz
 ├── maps/links/    map.yaml, map.pgm
-└── ros_ws/src/go1_navigation_bringup/
-    ├── launch/    go1_navigation_launch.py, localization_launch.py, navigation_launch.py
-    └── test/      test_launch_descriptions.py
+├── graphs/links/  graph.geojson
+└── ros_ws/src/
+    ├── go1_navigation_bringup/
+    │   ├── launch/    go1_navigation_launch.py, localization_launch.py, navigation_launch.py
+    │   └── test/      test_launch_descriptions.py
+    └── go1_route_navigation/
+        ├── launch/    go1_route_launch.py
+        ├── go1_route_navigation/  route_goal.py, waypoints.py
+        └── test/      test_launch_description.py, test_waypoints.py, test_flake8.py
 ```
 
 ---
@@ -107,7 +119,13 @@ go1_navigation_launch.py is the main launch file (localization + navigation + Rv
 
 - log_level:=<level> -> by default info.
 
-localization_launch.py and navigation_launch.py can be started alone with the same parameters. GO1_NAV_IFACE (environment) forces the network interface of Cyclone DDS, by default the interface of the default route.
+localization_launch.py and navigation_launch.py can be started alone with the same parameters.
+
+go1_route_launch.py (package go1_route_navigation) starts everything above plus the route (see Route). It takes the same parameters and:
+
+- graph:='<geojson file>' -> route graph, by default /home/admin/graphs/links/graph.geojson (GO1_NAV_GRAPH).
+
+- rviz_config:='<rviz file>' -> by default /home/admin/config/go1_route.rviz (GO1_NAV_ROUTE_RVIZ). GO1_NAV_IFACE (environment) forces the network interface of Cyclone DDS, by default the interface of the default route.
 
 ---
 
@@ -163,6 +181,7 @@ nav2_velocity_smoother | acceleration limits, zero after 0.5 s without input
 nav2_collision_monitor | slowdown and approach (time to collision) on /scan, last block before /cmd_vel
 nav2_lifecycle_manager | startup and bond (4 s), a dead node brings the stack down
 nav2_rviz_plugins | Nav2 Goal tool, Navigation 2 panel, particle cloud
+nav2_route, nav2_waypoint_follower | route on a graph and waypoint following (go1_route_launch.py only)
 
 ---
 
@@ -191,6 +210,48 @@ zenoh_client must be running, it brings the dog topics into ROS_DOMAIN_ID 7.
 - Set the goal with Nav2 Goal (or 2D Goal Pose, topic /goal_pose), the Navigation 2 panel shows the state of the navigation.
 
 - Cancel from the Navigation 2 panel to stop the dog.
+
+---
+
+
+## § Route 
+
+Second main launch file, for routes on a graph. go1_navigation_launch.py stays the one for simple demos (click a goal, the dog goes there).
+
+```bash
+./run.sh ros2 launch go1_route_navigation go1_route_launch.py
+```
+
+What it adds, all upstream Nav2 Humble except route_goal:
+
+node | role
+-----|-----
+route_server (nav2_route) | loads the graph, publishes it on /route_graph (Rviz "Route Graph"), computes the route from the node nearest the dog to the node nearest the requested point; its dense path is remapped to /route_plan (Rviz "Route Plan")
+waypoint_follower (nav2_waypoint_follower) | sends the waypoints one at a time as NavigateToPose goals to bt_navigator, the next one when the current one succeeds; stop_on_failure: the route stops at the first waypoint that fails
+lifecycle_manager_route | brings up the two servers above; if one goes down, navigation stays up
+route_goal (go1_route_navigation) | /route_goal -> compute_route -> route nodes + the clicked point -> follow_waypoints
+
+Usage:
+
+- Set the initial pose (2D Pose Estimate), as for the simple demo.
+
+- Click the point P with **2D Goal Pose** (topic /route_goal in go1_route.rviz): the dog walks to the graph node nearest to it, follows the route nodes up to the node nearest P, then goes to P with the orientation of the arrow. Each node is a normal Nav2 goal (NavFn replanning, MPPI avoidance, recoveries) facing the next waypoint. A last node closer than 0.3 m to P is skipped (route_goal merge_distance).
+
+- A new click replaces the route in progress. A point without a route on the graph is refused (route_goal log), the route in progress goes on.
+
+- **Nav2 Goal** still sends a goal straight to bt_navigator: do not use it during a route, it replaces the current waypoint goal and the route stops.
+
+- Stop the route, navigation stays up: in a container shell opened through the entrypoint (`docker exec -it go1_navigation_container /entrypoint.sh bash`, or a run.sh shell) run `route_cancel`, alias of `ros2 service call /follow_waypoints/_action/cancel_goal action_msgs/srv/CancelGoal "{}"` (standard cancel service of the action; Humble has no `ros2 action cancel`). The Cancel button of the Navigation 2 panel cancels only the goals sent by the panel itself.
+
+Graph file (nav2_route GeoJSON format, coordinates in meters in the map frame): nodes are Point features with a unique `id`, edges are LineString / MultiLineString features with a unique `id`, `startid` and `endid`. Edges are directed: a chain walkable both ways has two edges per pair of nodes. graphs/links/graph.geojson is a **placeholder** chain of 6 nodes (ids 1-6, edges 101-110) put in free space of maps/links: replace the coordinates with the real route (e.g. read them with Rviz "Publish Point" on /clicked_point).
+
+Known limits:
+
+- The dog stops at each node (every node is a full NavigateToPose goal, goal checker 0.25 m / 0.25 rad).
+
+- On a single chain there is no alternative route: when a node cannot be reached the route stops. Rerouting around closed edges (DynamicEdgesScorer) needs a graph with branches.
+
+- nav2_route is a recent addition to Humble (1.1.20), Humble ships no route behavior trees, Rviz tools or simple commander functions for it.
 
 ---
 
@@ -233,7 +294,7 @@ Obstacle on the commanded trajectory | MPPI goes around it if it is in the local
 
 ## § Tests 
 
-colcon test runs flake8, xmllint and a pytest that loads every launch file:
+colcon test runs flake8, xmllint and a pytest that loads every launch file (go1_route_navigation: flake8, the launch file and the waypoint construction):
 
 ```bash
 ./run.sh bash -c "cd ~/ros_ws && colcon build && colcon test && colcon test-result --verbose"
