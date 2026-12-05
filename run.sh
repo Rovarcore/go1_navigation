@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #Run the container for debugging: interactive shell by default, or the given command
 #(e.g. ./run.sh ros2 launch go1_navigation_bringup go1_navigation_launch.py).
-#config and maps are mounted read-only, ros_ws/src is mounted to rebuild the launch package.
+#config, maps and graphs are mounted read-only, ros_ws/src is mounted to rebuild the launch package.
 set -euo pipefail
 
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
@@ -33,6 +33,7 @@ docker run --rm -it \
     "${x11_args[@]}" \
     -v "${SCRIPT_DIR}/config:${HOME_DIR}/config:ro" \
     -v "${SCRIPT_DIR}/maps:${HOME_DIR}/maps:ro" \
+    -v "${SCRIPT_DIR}/graphs:${HOME_DIR}/graphs:ro" \
     -v "${SCRIPT_DIR}/ros_ws/src:${HOME_DIR}/ros_ws/src" \
     "$IMAGE_NAME:$TAG" \
     "$@"

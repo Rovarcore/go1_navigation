@@ -63,8 +63,15 @@ RUN source "/opt/ros/${ROS_DISTRO}/setup.bash" \
 # edited without rebuilding the image.
 COPY --chown=${USER_UID}:${USER_GID} config ${HOME_DIR}/config
 COPY --chown=${USER_UID}:${USER_GID} maps ${HOME_DIR}/maps
+COPY --chown=${USER_UID}:${USER_GID} graphs ${HOME_DIR}/graphs
 COPY --chown=${USER_UID}:${USER_GID} cyclonedds_config.xml ${HOME_DIR}/cyclonedds_config.xml
 COPY --chmod=755 entrypoint.sh /entrypoint.sh
+
+# Shell shortcut (interactive shells started through the entrypoint, see README "Route"):
+# route_cancel stops the route in progress through the standard cancel service of the
+# follow_waypoints action (Humble has no 'ros2 action cancel').
+RUN echo "alias route_cancel='ros2 service call /follow_waypoints/_action/cancel_goal action_msgs/srv/CancelGoal \"{}\"'" \
+        >> "${HOME_DIR}/.bashrc"
 
 ENV ROS_DISTRO=${ROS_DISTRO} \
     ROS_DOMAIN_ID=7 \
@@ -74,6 +81,8 @@ ENV ROS_DISTRO=${ROS_DISTRO} \
     GO1_NAV_PARAMS=${HOME_DIR}/config/nav2_params.yaml \
     GO1_NAV_MAP=${HOME_DIR}/maps/links/map.yaml \
     GO1_NAV_RVIZ=${HOME_DIR}/config/go1_navigation.rviz \
+    GO1_NAV_GRAPH=${HOME_DIR}/graphs/links/graph.geojson \
+    GO1_NAV_ROUTE_RVIZ=${HOME_DIR}/config/go1_route.rviz \
     QT_X11_NO_MITSHM=1
 
 WORKDIR ${HOME_DIR}

@@ -15,3 +15,4 @@ services:
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
       - ./config:/home/admin/config:ro
       - ./maps:/home/admin/maps:ro
+      - ./graphs:/home/admin/graphs:ro
