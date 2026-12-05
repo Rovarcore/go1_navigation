@@ -352,3 +352,42 @@ lifecycle_manager_navigation:
     # A node that stops answering for 4 s brings all navigation nodes down (the controller
     # publishes zero on deactivation, the dog stops 250 ms after the last command).
     bond_timeout: 4.0
+
+# ------------------------------ Route (go1_route_launch.py only) ------------------------------
+# The sections below are read only by the route launch file of go1_route_navigation;
+# go1_navigation_launch.py does not start these nodes.
+
+# route_server (nav2_route): route on the graph file from the node nearest the robot to the node
+# nearest the requested point. graph_filepath comes from the launch argument 'graph': do not set
+# it here. Humble defaults: DistanceScorer + DynamicEdgesScorer, nearest node searched on the
+# global costmap (enable_nn_search), operations AdjustSpeedLimit + ReroutingService (inactive
+# without speed limits in the graph or calls to the reroute service).
+route_server:
+  ros__parameters:
+    route_frame: map
+    global_frame: map
+    base_frame: base_link
+    costmap_topic: global_costmap/costmap_raw
+
+# waypoint_follower: one NavigateToPose goal per waypoint (bt_navigator default tree, as for a
+# goal set with "Nav2 Goal"); the next one when the current one succeeds.
+waypoint_follower:
+  ros__parameters:
+    # The route stops at the first waypoint that fails (also when its NavigateToPose goal is
+    # cancelled): the dog never skips a waypoint to go on.
+    stop_on_failure: true
+    waypoint_task_executor_plugin: wait_at_waypoint
+    wait_at_waypoint:
+      plugin: nav2_waypoint_follower::WaitAtWaypoint
+      enabled: true
+      waypoint_pause_duration: 0
+
+lifecycle_manager_route:
+  ros__parameters:
+    bond_timeout: 4.0
+
+# route_goal (go1_route_navigation): a last route node closer than merge_distance [m] to the
+# clicked point is dropped, so the dog does not stop twice at the same place.
+route_goal:
+  ros__parameters:
+    merge_distance: 0.3

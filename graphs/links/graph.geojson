@@ -1,0 +1,22 @@
+{
+"type": "FeatureCollection",
+"name": "links_placeholder_chain",
+"features": [
+{"type": "Feature", "properties": {"id": 1}, "geometry": {"type": "Point", "coordinates": [-4.0, 3.0]}},
+{"type": "Feature", "properties": {"id": 2}, "geometry": {"type": "Point", "coordinates": [-2.0, 4.0]}},
+{"type": "Feature", "properties": {"id": 3}, "geometry": {"type": "Point", "coordinates": [1.0, 5.0]}},
+{"type": "Feature", "properties": {"id": 4}, "geometry": {"type": "Point", "coordinates": [4.0, 6.0]}},
+{"type": "Feature", "properties": {"id": 5}, "geometry": {"type": "Point", "coordinates": [7.0, 7.0]}},
+{"type": "Feature", "properties": {"id": 6}, "geometry": {"type": "Point", "coordinates": [9.0, 8.0]}},
+{"type": "Feature", "properties": {"id": 101, "startid": 1, "endid": 2}, "geometry": {"type": "MultiLineString", "coordinates": [[[-4.0, 3.0], [-2.0, 4.0]]]}},
+{"type": "Feature", "properties": {"id": 102, "startid": 2, "endid": 1}, "geometry": {"type": "MultiLineString", "coordinates": [[[-2.0, 4.0], [-4.0, 3.0]]]}},
+{"type": "Feature", "properties": {"id": 103, "startid": 2, "endid": 3}, "geometry": {"type": "MultiLineString", "coordinates": [[[-2.0, 4.0], [1.0, 5.0]]]}},
+{"type": "Feature", "properties": {"id": 104, "startid": 3, "endid": 2}, "geometry": {"type": "MultiLineString", "coordinates": [[[1.0, 5.0], [-2.0, 4.0]]]}},
+{"type": "Feature", "properties": {"id": 105, "startid": 3, "endid": 4}, "geometry": {"type": "MultiLineString", "coordinates": [[[1.0, 5.0], [4.0, 6.0]]]}},
+{"type": "Feature", "properties": {"id": 106, "startid": 4, "endid": 3}, "geometry": {"type": "MultiLineString", "coordinates": [[[4.0, 6.0], [1.0, 5.0]]]}},
+{"type": "Feature", "properties": {"id": 107, "startid": 4, "endid": 5}, "geometry": {"type": "MultiLineString", "coordinates": [[[4.0, 6.0], [7.0, 7.0]]]}},
+{"type": "Feature", "properties": {"id": 108, "startid": 5, "endid": 4}, "geometry": {"type": "MultiLineString", "coordinates": [[[7.0, 7.0], [4.0, 6.0]]]}},
+{"type": "Feature", "properties": {"id": 109, "startid": 5, "endid": 6}, "geometry": {"type": "MultiLineString", "coordinates": [[[7.0, 7.0], [9.0, 8.0]]]}},
+{"type": "Feature", "properties": {"id": 110, "startid": 6, "endid": 5}, "geometry": {"type": "MultiLineString", "coordinates": [[[9.0, 8.0], [7.0, 7.0]]]}}
+]
+}
