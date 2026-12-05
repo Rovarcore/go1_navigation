@@ -5,7 +5,7 @@
   <version>0.1.0</version>
   <description>
     Launch files that start the upstream Nav2 (ROS 2 Humble) nodes for the Unitree Go1 with the
-    Helios 16P LiDAR: localization on a map, navigation to an RViz2 goal, velocity smoothing and
+    Helios 16P LiDAR: localization on a map, navigation to an Rviz goal, velocity smoothing and
     collision monitoring. No nodes of its own.
   </description>
   <maintainer email="admin@go1-navigation.invalid">go1_navigation maintainers</maintainer>

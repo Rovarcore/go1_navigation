@@ -33,7 +33,7 @@ amcl:
     update_min_a: 0.2
     transform_tolerance: 0.5
     tf_broadcast: true
-    # The operator sets the initial pose from RViz2 ("2D Pose Estimate").
+    # The operator sets the initial pose from Rviz ("2D Pose Estimate").
     set_initial_pose: false
 
 # map_server: yaml_filename comes from the launch argument 'map'. Do not set it here: a node

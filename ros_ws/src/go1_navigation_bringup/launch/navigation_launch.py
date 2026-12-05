@@ -43,6 +43,9 @@ def generate_launch_description():
             parameters=[params_file], remappings=list(remappings), **common)
 
     return LaunchDescription([
+
+        # ------------------------------- Launch arguments -------------------------------
+
         DeclareLaunchArgument(
             'params_file', default_value=EnvironmentVariable('GO1_NAV_PARAMS', default_value=''),
             description='Nav2 parameters file'),
@@ -52,6 +55,8 @@ def generate_launch_description():
         DeclareLaunchArgument('log_level', default_value='info'),
 
         SetParameter('use_sim_time', use_sim_time),
+
+        # --------------- Nodes (cmd_vel chain, see the module docstring) ---------------
 
         server('nav2_controller', 'controller_server', [('cmd_vel', 'cmd_vel_nav')]),
         server('nav2_planner', 'planner_server'),

@@ -17,7 +17,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # Upstream Humble packages (packages.ros.org): Nav2 metapackage (includes nav2_collision_monitor,
-# nav2_velocity_smoother, nav2_mppi_controller, nav2_rviz_plugins), RViz2, Cyclone DDS.
+# nav2_velocity_smoother, nav2_mppi_controller, nav2_rviz_plugins), Rviz, Cyclone DDS.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         "ros-${ROS_DISTRO}-navigation2" \

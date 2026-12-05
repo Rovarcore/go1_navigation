@@ -1,4 +1,4 @@
-# go1_navigation on the laptop: Nav2 + RViz2. Start zenoh_client first (it bridges the dog topics
+# go1_navigation on the laptop: Nav2 + Rviz. Start zenoh_client first (it bridges the dog topics
 # into ROS_DOMAIN_ID 7). Allow the X server once per session: xhost +SI:localuser:$(id -un)
 services:
   go1_navigation:

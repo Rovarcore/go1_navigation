@@ -1,5 +1,5 @@
 """
-go1_navigation: localization + navigation + RViz2 (goal from "Nav2 Goal" / "2D Goal Pose").
+go1_navigation: localization + navigation + Rviz (goal from "Nav2 Goal" / "2D Goal Pose").
 
 Default files come from the container environment (GO1_NAV_PARAMS, GO1_NAV_MAP, GO1_NAV_RVIZ).
 """
@@ -27,6 +27,9 @@ def generate_launch_description():
             launch_arguments=args.items())
 
     return LaunchDescription([
+
+        # ------------------------------- Launch arguments -------------------------------
+
         DeclareLaunchArgument(
             'params_file', default_value=EnvironmentVariable('GO1_NAV_PARAMS', default_value=''),
             description='Nav2 parameters file'),
@@ -35,7 +38,7 @@ def generate_launch_description():
             description='Map yaml file (nav2_map_server format)'),
         DeclareLaunchArgument(
             'rviz_config', default_value=EnvironmentVariable('GO1_NAV_RVIZ', default_value=''),
-            description='RViz2 configuration file'),
+            description='Rviz configuration file'),
         DeclareLaunchArgument('use_rviz', default_value='true'),
         DeclareLaunchArgument('use_localization', default_value='true'),
         DeclareLaunchArgument('use_sim_time', default_value='false'),
@@ -44,6 +47,8 @@ def generate_launch_description():
             'use_respawn', default_value='false',
             description='Respawn crashed Nav2 nodes (the lifecycle manager reconnects them)'),
         DeclareLaunchArgument('log_level', default_value='info'),
+
+        # ---------------------- Localization, navigation and Rviz ----------------------
 
         include('localization_launch.py', ['map', 'use_localization']),
         include('navigation_launch.py'),

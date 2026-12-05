@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Runs the go1_navigation container for debugging: interactive shell by default, or the given
-# command (e.g. ./run.sh ros2 launch go1_navigation_bringup go1_navigation_launch.py).
-# config/ and maps/ are mounted read-only, ros_ws/src is mounted to rebuild the launch package.
+#Run the container for debugging: interactive shell by default, or the given command
+#(e.g. ./run.sh ros2 launch go1_navigation_bringup go1_navigation_launch.py).
+#config and maps are mounted read-only, ros_ws/src is mounted to rebuild the launch package.
 set -euo pipefail
 
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
-IMAGE="${GO1_NAV_IMAGE:-go1_navigation:latest}"
+IMAGE_NAME="go1_navigation"
+TAG="latest"
 HOME_DIR=/home/admin
 
 if [ "$#" -eq 0 ]; then
     set -- bash
 fi
 
-# RViz2 needs the host X server: allow only the local user (same uid as the container user).
+# Rviz needs the host X server: allow only the local user (same uid as the container user)
 x11_args=()
 if [ -n "${DISPLAY:-}" ]; then
     if command -v xhost >/dev/null 2>&1; then
@@ -20,6 +21,8 @@ if [ -n "${DISPLAY:-}" ]; then
     fi
     x11_args=(-e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix:rw)
 fi
+
+echo "Starting $IMAGE_NAME:$TAG"
 
 docker run --rm -it \
     --name go1_navigation_debug \
@@ -31,5 +34,5 @@ docker run --rm -it \
     -v "${SCRIPT_DIR}/config:${HOME_DIR}/config:ro" \
     -v "${SCRIPT_DIR}/maps:${HOME_DIR}/maps:ro" \
     -v "${SCRIPT_DIR}/ros_ws/src:${HOME_DIR}/ros_ws/src" \
-    "${IMAGE}" \
+    "$IMAGE_NAME:$TAG" \
     "$@"

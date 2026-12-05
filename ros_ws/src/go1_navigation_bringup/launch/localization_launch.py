@@ -25,6 +25,9 @@ def generate_launch_description():
     }
 
     return LaunchDescription([
+
+        # ------------------------------- Launch arguments -------------------------------
+
         DeclareLaunchArgument(
             'params_file', default_value=EnvironmentVariable('GO1_NAV_PARAMS', default_value=''),
             description='Nav2 parameters file'),
@@ -40,6 +43,8 @@ def generate_launch_description():
             description='Start map_server and amcl'),
 
         SetParameter('use_sim_time', use_sim_time),
+
+        # ------------------------------------ Nodes ------------------------------------
 
         Node(
             package='nav2_map_server', executable='map_server', name='map_server',
