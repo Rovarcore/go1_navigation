@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>go1_route_navigation</name>
+  <version>0.1.0</version>
+  <description>
+    Route navigation for the Unitree Go1 on top of go1_navigation_bringup: the upstream Nav2
+    route server (ROS 2 Humble) finds the route on a graph file, the upstream waypoint follower
+    sends its nodes one at a time as NavigateToPose goals. One node of its own (route_goal) turns
+    a point clicked in Rviz into the list of waypoints.
+  </description>
+  <maintainer email="admin@go1-navigation.invalid">go1_navigation maintainers</maintainer>
+  <license>Apache-2.0</license>
+
+  <exec_depend>action_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>go1_navigation_bringup</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>nav2_lifecycle_manager</exec_depend>
+  <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>nav2_route</exec_depend>
+  <exec_depend>nav2_waypoint_follower</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
